@@ -1,25 +1,25 @@
-[   1.4s] cleaned training data {'folder': '/Users/ripeseed/Hackathon/feeder24/data/train', 'meter_rows_raw': 456963, 'meter_bad_timestamps': 0, 'meter_duplicates_dropped': 2273, 'meter_kw_readings_rescaled': 35666, 'meter_kw_feeders': ['F04', 'F05', 'F13', 'F15', 'F24', 'F26', 'F33'], 'meter_negative_readings': 0, 'shedding_midnight_wraps_fixed': 1078, 'shedding_unparseable': 0, 'trips_missing_cause': 892, 'meter_missing_hours': 12830, 'hours_total': 467520, 'hours_clean': 381108, 'hours_zero_unexplained': 4271, 'hours_pickup_excluded': 17390, 'hours_partial_shed': 13818, 'hours_shed': 22755, 'hours_tripped': 14258}
-[  92.6s] demand fold 0: rmse(forecast wx)=0.4247
-[ 175.1s] demand fold 1: rmse(forecast wx)=0.4002
-[ 256.5s] demand fold 2: rmse(forecast wx)=0.2866
-[ 340.2s] demand fold 3: rmse(forecast wx)=0.4444
-[ 340.2s] demand metrics {'demand_oof_rmse': 0.3914434267958799, 'demand_oof_r2': 0.9461639528229217, 'demand_season_rmse': 0.40880213467436416, 'demand_season_r2': 0.9436654167722935, 'demand_season_rmse_perfect_weather': 0.4046393986308643, 'demand_params': {'n_estimators': 1100, 'learning_rate': 0.0251426292565416, 'num_leaves': 70, 'min_child_samples': 60, 'subsample': 0.9006610563740168, 'subsample_freq': 1, 'colsample_bytree': 0.6330146954897173, 'reg_lambda': 0.010430399992350112, 'verbose': -1, 'n_jobs': -1}, 'demand_baseline_rmse': 0.7558304843593076, 'demand_lag7_rmse': 0.7410112040557107}
-[ 345.2s] trip fold 0: auc=0.7769
-[ 349.6s] trip fold 1: auc=0.7692
-[ 354.1s] trip fold 2: auc=0.7292
-[ 358.5s] trip fold 3: auc=0.7988
-[ 359.1s] trip metrics {'trip_oof_auc': 0.7740319283111362, 'trip_season_auc': 0.7702951865205041, 'trip_threshold': 0.1325, 'trip_oof_f1': 0.2888427411742496, 'trip_season_f1': 0.29239357990230286, 'trip_oof_precision': 0.2321347291761493, 'trip_oof_recall': 0.38221333999500373, 'trip_base_rate': 0.053033916269210384, 'complaints_leak_auc': 0.8845095021578367, 'trip_params': {'n_estimators': 300, 'learning_rate': 0.016032230296172765, 'num_leaves': 10, 'min_child_samples': 309, 'subsample': 0.7308198725032494, 'subsample_freq': 1, 'colsample_bytree': 0.4730965371346134, 'reg_lambda': 8.968096611959865, 'verbose': -1, 'n_jobs': -1}}
-[ 446.1s] final demand model fitted
-[ 451.5s] final trip model fitted
-[ 452.8s] test supply/forecast ratio {'count': 1800.0, 'mean': 0.995, 'std': 0.183, 'min': 0.662, '25%': 0.872, '50%': 0.956, '75%': 1.071, 'max': 1.659}
-[ 477.7s] margin 0.00: cost=60825.4 overload_h=743 (no-shed 158882.7)
-[ 501.5s] margin 0.02: cost=48143.7 overload_h=508 (no-shed 158882.7)
-[ 529.6s] margin 0.04: cost=37987.7 overload_h=346 (no-shed 158882.7)
-[ 561.7s] margin 0.06: cost=33163.2 overload_h=230 (no-shed 158882.7)
-[ 596.2s] margin 0.08: cost=30734.4 overload_h=172 (no-shed 158882.7)
-[ 632.1s] margin 0.10: cost=30928.9 overload_h=143 (no-shed 158882.7)
-[ 669.8s] margin 0.12: cost=31300.2 overload_h=122 (no-shed 158882.7)
-[ 709.2s] margin 0.14: cost=32299.3 overload_h=115 (no-shed 158882.7)
-[ 749.5s] margin 0.17: cost=34675.3 overload_h=126 (no-shed 158882.7)
-[ 790.8s] margin 0.20: cost=37587.2 overload_h=149 (no-shed 158882.7)
-[ 791.3s] saved models {'size_mb': 9.250584, 'margin': 0.08, 'threshold': 0.1325}
+[   1.5s] cleaned training data {'folder': '/Users/ripeseed/Hackathon/feeder24/data/train', 'meter_rows_raw': 456963, 'meter_bad_timestamps': 0, 'meter_duplicates_dropped': 2273, 'meter_kw_readings_rescaled': 35666, 'meter_kw_feeders': ['F04', 'F05', 'F13', 'F15', 'F24', 'F26', 'F33'], 'meter_negative_readings': 0, 'shedding_midnight_wraps_fixed': 1078, 'shedding_unparseable': 0, 'trips_missing_cause': 892, 'meter_missing_hours': 12830, 'hours_total': 467520, 'hours_clean': 381108, 'hours_zero_unexplained': 4271, 'hours_pickup_excluded': 17390, 'hours_partial_shed': 13818, 'hours_shed': 22755, 'hours_tripped': 14258}
+[  88.2s] demand fold 0: rmse(forecast wx)=0.4114
+[ 169.1s] demand fold 1: rmse(forecast wx)=0.3917
+[ 249.5s] demand fold 2: rmse(forecast wx)=0.2853
+[ 333.0s] demand fold 3: rmse(forecast wx)=0.4320
+[ 333.1s] demand metrics {'demand_oof_rmse': 0.3821484129755906, 'demand_oof_r2': 0.9486903235202329, 'demand_season_rmse': 0.39893189216964214, 'demand_season_r2': 0.9463528951415596, 'demand_season_rmse_perfect_weather': 0.3980572608276892, 'demand_params': {'n_estimators': 1100, 'learning_rate': 0.0251426292565416, 'num_leaves': 70, 'min_child_samples': 60, 'subsample': 0.9006610563740168, 'subsample_freq': 1, 'colsample_bytree': 0.6330146954897173, 'reg_lambda': 0.010430399992350112, 'verbose': -1, 'n_jobs': -1}, 'demand_baseline_rmse': 0.7558304843593076, 'demand_lag7_rmse': 0.7410112040557107}
+[ 338.6s] trip fold 0: auc=0.7786
+[ 343.9s] trip fold 1: auc=0.7700
+[ 349.0s] trip fold 2: auc=0.7294
+[ 354.1s] trip fold 3: auc=0.7990
+[ 354.6s] trip metrics {'trip_oof_auc': 0.774763101324272, 'trip_season_auc': 0.7713668873760526, 'trip_threshold': 0.135, 'trip_oof_f1': 0.2892514395393474, 'trip_season_f1': 0.2903899721448468, 'trip_oof_precision': 0.23484494311983792, 'trip_oof_recall': 0.3764676492630527, 'trip_base_rate': 0.053033916269210384, 'complaints_leak_auc': 0.8845095021578367, 'trip_params': {'n_estimators': 300, 'learning_rate': 0.016032230296172765, 'num_leaves': 10, 'min_child_samples': 309, 'subsample': 0.7308198725032494, 'subsample_freq': 1, 'colsample_bytree': 0.4730965371346134, 'reg_lambda': 8.968096611959865, 'verbose': -1, 'n_jobs': -1}}
+[ 443.1s] final demand model fitted
+[ 448.3s] final trip model fitted
+[ 449.5s] test supply/forecast ratio {'count': 1800.0, 'mean': 0.994, 'std': 0.191, 'min': 0.647, '25%': 0.866, '50%': 0.955, '75%': 1.068, 'max': 1.734}
+[ 475.2s] margin 0.00: cost=53711.6 overload_h=622 (no-shed 156500.7)
+[ 500.7s] margin 0.02: cost=43322.0 overload_h=445 (no-shed 156500.7)
+[ 529.6s] margin 0.04: cost=34494.4 overload_h=271 (no-shed 156500.7)
+[ 562.4s] margin 0.06: cost=30491.7 overload_h=185 (no-shed 156500.7)
+[ 596.6s] margin 0.08: cost=29719.8 overload_h=143 (no-shed 156500.7)
+[ 633.4s] margin 0.10: cost=29798.1 overload_h=120 (no-shed 156500.7)
+[ 671.1s] margin 0.12: cost=31207.4 overload_h=114 (no-shed 156500.7)
+[ 710.3s] margin 0.14: cost=32365.3 overload_h=109 (no-shed 156500.7)
+[ 751.3s] margin 0.17: cost=34657.3 overload_h=106 (no-shed 156500.7)
+[ 792.5s] margin 0.20: cost=36616.6 overload_h=120 (no-shed 156500.7)
+[ 793.0s] saved models {'size_mb': 9.252199, 'margin': 0.08, 'threshold': 0.135}

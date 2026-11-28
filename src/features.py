@@ -344,16 +344,18 @@ def trip_feature_cols(X: pd.DataFrame) -> list[str]:
 # Forecast-error simulation
 # ----------------------------------------------------------------------------
 # Training history has *observed* weather, but test target days only have a *forecast*.
-# Comparing day-to-day temperature changes (test: forecast - last observed day, std 2.65 C;
-# train: observed - previous observed day, std 2.21 C) implies a forecast error of ~1.5 C.
-# We reproduce that error on target-day weather for training (noise augmentation) and for
-# realistic validation. History-window weather stays clean, exactly as in a test window.
+# Measured inside the test windows (season-matched): the forecast day differs from the last
+# observed day exactly as much as observed days differ from each other (std 2.648 vs 2.647 C),
+# so there is no detectable daily forecast bias. The forecast is only rougher hour-to-hour
+# (mean |dT| 1.11 vs 0.86 C), consistent with ~0.5 C independent hourly jitter.
+# We reproduce exactly that on target-day weather for training and validation.
+# (An earlier version compared against all-year training days and over-estimated the error.)
 TARGET_WEATHER_COLS = ["temp", "temp_prev_h", "temp_prev2_h", "temp_3h", "humidity", "heat_index",
                        "cdd", "hdd", "tmax_today", "tmean_today"]
 
 
-def forecast_noise_weather(weather: pd.DataFrame, seed: int = 0, day_bias: float = 0.8,
-                           hourly: float = 1.2, hum: float = 5.0) -> pd.DataFrame:
+def forecast_noise_weather(weather: pd.DataFrame, seed: int = 0, day_bias: float = 0.0,
+                           hourly: float = 0.5, hum: float = 2.0) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     w = weather.copy()
     day = w["t"].dt.normalize()

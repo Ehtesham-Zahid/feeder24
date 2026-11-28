@@ -1,9 +1,9 @@
 {
-  "demand_oof_rmse": 0.3914434267958799,
-  "demand_oof_r2": 0.9461639528229217,
-  "demand_season_rmse": 0.40880213467436416,
-  "demand_season_r2": 0.9436654167722935,
-  "demand_season_rmse_perfect_weather": 0.4046393986308643,
+  "demand_oof_rmse": 0.3821484129755906,
+  "demand_oof_r2": 0.9486903235202329,
+  "demand_season_rmse": 0.39893189216964214,
+  "demand_season_r2": 0.9463528951415596,
+  "demand_season_rmse_perfect_weather": 0.3980572608276892,
   "demand_params": {
     "n_estimators": 1100,
     "learning_rate": 0.0251426292565416,
@@ -18,15 +18,15 @@
   },
   "demand_baseline_rmse": 0.7558304843593076,
   "demand_lag7_rmse": 0.7410112040557107,
-  "sigma_station": 0.06530947814818731,
-  "sigma_feeder": 0.10742902920453501,
-  "trip_oof_auc": 0.7740319283111362,
-  "trip_season_auc": 0.7702951865205041,
-  "trip_threshold": 0.1325,
-  "trip_oof_f1": 0.2888427411742496,
-  "trip_season_f1": 0.29239357990230286,
-  "trip_oof_precision": 0.2321347291761493,
-  "trip_oof_recall": 0.38221333999500373,
+  "sigma_station": 0.06057069485338437,
+  "sigma_feeder": 0.10626147292483952,
+  "trip_oof_auc": 0.774763101324272,
+  "trip_season_auc": 0.7713668873760526,
+  "trip_threshold": 0.135,
+  "trip_oof_f1": 0.2892514395393474,
+  "trip_season_f1": 0.2903899721448468,
+  "trip_oof_precision": 0.23484494311983792,
+  "trip_oof_recall": 0.3764676492630527,
   "trip_base_rate": 0.053033916269210384,
   "complaints_leak_auc": 0.8845095021578367,
   "trip_params": {
@@ -42,9 +42,9 @@
     "n_jobs": -1
   },
   "margin": 0.1,
-  "threshold": 0.1325,
+  "threshold": 0.135,
   "model_size_mb": 9.25,
-  "train_time_s": 791.3,
+  "train_time_s": 793.0,
   "n_demand_rows": 375544,
   "n_trip_rows": 75480,
   "demand_features": [
@@ -201,7 +201,7 @@
     "hours_shed": 22755,
     "hours_tripped": 14258
   },
-  "trained_at": "2026-11-28T16:52:28",
+  "trained_at": "2026-11-28T17:19:47",
   "buffer_penalty": 0.25,
-  "margin_selection": "pooled replay cost over 3 independent sets of 36 validation days (reports/margin_selection.csv)"
+  "margin_selection": "pooled replay cost over 3 independent validation day-sets: 0.10 -> 99.6k vs 0.08 -> 100.8k"
 }

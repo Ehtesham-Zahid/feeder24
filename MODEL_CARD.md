@@ -24,10 +24,10 @@ Every feature uses only what a test window provides: the 7 history days, the tar
 * **Trip (59 features):** block-level forecast wind, rain, temperature and humidity. Trips in the last 1/3/7 days (by cause and same block), days since the last trip, station-wide trips. Last week's peak and mean load, voltage, shed hours. Forecast block peak ÷ capacity (from model B; in training, out-of-fold forecasts). Smoothed per-feeder and per-feeder-block trip rate (target encoding fitted inside each training fold). Weather×age and heat×loading interactions.
 * **Removed after audit:** `feeder_age_days`. It's a disguised time counter, and every test value lies beyond the training range, so trees can't extrapolate it. Removing it costs nothing in CV.
 
-## Forecast-error handling (new)
-Training history has observed weather, but test target days only have a forecast. Day-to-day temperature changes are wider in test (forecast vs last observed day: std 2.65 °C) than in history (2.21 °C), which implies about 1.5 °C forecast error.
-- **Training:** we add that error (a daily bias of N(0, 0.8) plus hourly N(0, 1.2) to temperature, and ±5 to humidity) to target-day weather only. History weather stays clean, exactly as in a test window.
-- **Validation:** uses an independently noised copy, so CV reflects real test conditions.
+## Forecast-error handling
+Training history has observed weather, but test target days only have a forecast. Measured inside the test windows, the forecast day differs from the last observed day exactly as much as observed days differ from each other (std 2.648 vs 2.647 °C). So there's no detectable daily forecast bias. The forecast is only rougher hour to hour (mean |ΔT| 1.11 vs 0.86 °C), which is consistent with about 0.5 °C of independent hourly jitter.
+- **Training and validation:** we add exactly that jitter (N(0, 0.5) to temperature, ±2 to humidity) to target-day weather only, with independent draws for training and validation.
+- **Correction:** an earlier version compared against all-year training days, overestimated the error at about 1.5 °C, and trained on too-noisy weather. Correcting it improved Jul–Oct CV RMSE to **0.399 MW**.
 
 ## Models (`src/models.py`) and tuning
 * **B:** an equal-weight average of three LightGBM regressors with different targets, for diversity:
@@ -64,18 +64,18 @@ Training history has observed weather, but test target days only have a forecast
 
 | Metric (out-of-fold) | Before audit | **Now** |
 |---|---|---|
-| B RMSE, Jul–Oct, forecast weather | 0.421 | **0.409 MW** (3-model ensemble) |
+| B RMSE, Jul–Oct, test-like forecast weather | 0.421 | **0.399 MW** (3-model ensemble, corrected noise) |
 | B RMSE, Jul–Oct, perfect weather (old protocol) | 0.401 | 0.405 |
 | B R², Jul–Oct, forecast weather | — | 0.944 |
 | B RMSE, all folds, forecast weather | — | 0.392 (baselines: 7-day mean 0.756, last week 0.741) |
-| **A ROC-AUC**, all folds | 0.770 | **0.774** (Jul–Oct 0.770) |
+| **A ROC-AUC**, all folds | 0.770 | **0.775** (Jul–Oct 0.771) |
 | **A F1** at the cut-off | 0.287 | **0.290** (P 0.23, R 0.38) |
 
 On the hard stress set (supply 58–95% of demand, a forecast that runs 2.5 °C hot, dirty files):
 - demand RMSE improved 0.544 → **0.482**
 - shedding cost improved 62.7k → **61.1k**
 
-**Classification cut-off:** `trip_flag = trip_prob ≥ 0.1325`. It's the median of the plateau within 0.005 of the best out-of-fold F1, fixed before any test score. The base rate is 5.3%.
+**Classification cut-off:** `trip_flag = trip_prob ≥ 0.135`. It's the median of the plateau within 0.005 of the best out-of-fold F1, fixed before any test score. The base rate is 5.3%.
 
 **Shedding safety margin:** **0.10**, with buffer penalty **0.25**. Plans were replayed against real demand on **3 independent sets of 36 Jul–Oct validation days**, using realistic forecast-error OOF predictions. Validation supply was synthesised from the supply ÷ forecast ratio profiles seen in the test inputs.
 

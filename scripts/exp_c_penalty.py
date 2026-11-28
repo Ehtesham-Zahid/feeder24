@@ -34,7 +34,7 @@ def build(seed,n_days=36):
         S=P.sum(0)*profiles[rng.integers(len(profiles))]
         jobs.append((P,T,S,f.loc[fids,'priority_weight'].values,f.loc[fids,'critical'].values))
     return jobs
-GRID=[(0.10,0.25),(0.12,0.25),(0.10,0.1),(0.12,0.1),(0.14,0.25),(0.14,0.1)]
+GRID=[(0.08,0.25),(0.10,0.25)]
 def solve(job):
     P,T,S,w,cr=job
     return {g: replay_station_day(T,plan_station_day(P,S,w,cr,g[0],time_limit=2.0,buffer_penalty=g[1]),S,w,cr)['total'] for g in GRID}
