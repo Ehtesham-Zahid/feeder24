@@ -50,7 +50,9 @@ def get_meta():
 
 @st.cache_resource(show_spinner=False, max_entries=4)
 def get_result(folder: str, margin: float):
-    return run(folder, margin=margin, n_sims=40)
+    import os
+    return run(folder, margin=margin, n_sims=int(os.environ.get("FEEDER_SIMS", "40")),
+               time_limit=float(os.environ.get("FEEDER_SOLVER_SECONDS", "2")))
 
 
 def find_data_folder(root: Path) -> Path | None:

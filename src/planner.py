@@ -154,9 +154,12 @@ def _solve_one(args):
 
 
 def make_plan(pred_df: pd.DataFrame, supply: pd.DataFrame, feeders: pd.DataFrame, margin: float = 0.05,
-              n_jobs: int = -1, time_limit: float = 2.0) -> pd.DataFrame:
+              n_jobs: int | None = None, time_limit: float = 2.0) -> pd.DataFrame:
     """pred_df: group, feeder_id, date, hour, demand_mw. Returns pred_df with 'shed' column."""
+    import os
     from joblib import Parallel, delayed
+    if n_jobs is None:                       # FEEDER_JOBS=1 on small cloud instances (Render free tier)
+        n_jobs = int(os.environ.get("FEEDER_JOBS", "-1"))
     f = feeders.set_index("feeder_id")
     df = pred_df.copy()
     df["grid_station"] = df["feeder_id"].map(f["grid_station"])

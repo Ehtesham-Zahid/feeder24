@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: feeder24
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: FEEDER_JOBS
+        value: "1"
+      - key: FEEDER_SOLVER_SECONDS
+        value: "0.5"
+      - key: FEEDER_SIMS
+        value: "20"
