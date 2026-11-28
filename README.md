@@ -30,16 +30,14 @@ The trained models are committed in `models/`, so step 1 is optional.
 
 ## The dashboard
 
-* **Input:** the bundled `data/test` folder, any folder path, or an uploaded ZIP in the same layout.
-* **Station view:** supply vs stacked feeder forecast, the shedding schedule heat-map, trip-risk heat-map,
-  breaker-trip probability per hour, and an auto-written engineer briefing.
-* **Overview:** shortfall heat-map across every day and station, plan cost vs doing nothing.
-* **Feeder drill-down:** 7-day history (shed and trip hours marked) → forecast with an 80% band, plus SHAP
-  explanations of the peak-hour forecast and the riskiest block.
-* **What-if lab:** cut supply, sweep the safety margin, and re-solve the MILP live to see expected cost, P90 cost and breaker trips.
-* **Data quality:** every repair applied to the uploaded folder, counted.
-* **Model performance:** cross-validated metrics, feature importance, threshold curve, margin tuning.
-* **Downloads:** `submission_a/b/c.csv`, a ZIP of everything, and a printable HTML control-room report.
+A light, single-page app with three tabs:
+
+* **Daily plan:** pick a day and a grid station to see a one-paragraph summary, forecast demand vs supply vs load
+  after shedding, the shedding schedule (feeder × hour), and a feeder table with peak MW, hours off and trip risk per block.
+* **Model scores:** validation scores for A (ROC-AUC, F1), B (RMSE, R²) and C (replay cost vs no plan), plus model size and run time.
+* **Downloads:** `submission_a/b/c.csv`, a ZIP of everything, and a printable HTML report.
+
+The input can be the bundled `data/test`, any folder path, or an uploaded ZIP. A folder in the wrong format gets a clear explanation.
 
 ## Repository layout
 
