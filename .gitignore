@@ -7,3 +7,4 @@ outputs/
 *.parquet
 .claude/
 reports/*.parquet
+outputs_new/

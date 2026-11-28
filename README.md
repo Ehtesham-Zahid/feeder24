@@ -63,3 +63,16 @@ MODEL_CARD.md
 ```
 
 See **[MODEL_CARD.md](MODEL_CARD.md)** for data preparation, validation, results, cut-off, safety margin, model size and run time.
+
+## Testing on a new dataset
+
+```bash
+# 1. cut fresh windows (raw, dirty, same layout as data/test) + an answer key
+.venv/bin/python scripts/make_test_set.py --windows 10 --seed 42 --out datasets/new_windows
+# 2. run the models on it (or load the folder / datasets/new_windows.zip in the dashboard)
+.venv/bin/python run.py --input datasets/new_windows --out outputs_new
+# 3. score A (AUC, F1), B (RMSE, R²) and C (exact replay cost)
+.venv/bin/python scripts/score.py --input datasets/new_windows --subs outputs_new
+```
+Change `--seed`, `--windows`, `--start/--end` or `--supply-low/--supply-high` for different scenarios.
+The target days come from the training history, so these scores are optimistic. `data/test` is the real unseen benchmark.
