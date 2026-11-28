@@ -76,3 +76,12 @@ See **[MODEL_CARD.md](MODEL_CARD.md)** for data preparation, validation, results
 ```
 Change `--seed`, `--windows`, `--start/--end` or `--supply-low/--supply-high` for different scenarios.
 The target days come from the training history, so these scores are optimistic. `data/test` is the real unseen benchmark.
+
+### Hard stress test
+```bash
+.venv/bin/python scripts/make_test_set.py --stress --windows 15 --seed 2024 --start 2026-04-15 --out datasets/stress_test
+.venv/bin/python run.py --input datasets/stress_test --out outputs_stress
+.venv/bin/python scripts/score.py --input datasets/stress_test --subs outputs_stress
+```
+`--stress` gives supply at 58–95% of demand, a heat-wave forecast bias (+2.5 °C ± 1.8), 6% dropped meter rows, 3% duplicates,
+6 feeder-windows switched to kW, and 40% of trip causes blanked. A ready-made copy is in `datasets/stress_test` (+ `.zip`).

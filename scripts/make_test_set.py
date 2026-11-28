@@ -34,8 +34,12 @@ def main():
     ap.add_argument("--supply-low", type=float, default=0.72, help="min supply / demand ratio")
     ap.add_argument("--supply-high", type=float, default=1.08, help="max supply / demand ratio")
     ap.add_argument("--out", default="datasets/new_windows")
+    ap.add_argument("--stress", action="store_true",
+                    help="hard mode: severe supply shortfall, heat-wave forecast bias, extra dirt in the raw files")
     a = ap.parse_args()
     rng = np.random.default_rng(a.seed)
+    if a.stress:
+        a.supply_low, a.supply_high = min(a.supply_low, 0.58), min(a.supply_high, 0.95)
     out = ROOT / a.out
     ans = ROOT / (a.out.rstrip("/") + "_answers")
     out.mkdir(parents=True, exist_ok=True)
@@ -72,7 +76,8 @@ def main():
         wh = weather[(weather["_t"] >= h0) & (weather["_t"] < h1)].drop(columns="_t")
         wf = weather[(weather["_t"] >= td) & (weather["_t"] < td + pd.Timedelta(days=1))].drop(columns="_t").copy()
         # turn the observed target day into a forecast: add realistic error
-        wf["temp_c"] = (wf["temp_c"] + rng.normal(rng.normal(0, 0.8), 1.0, len(wf))).round(1)
+        bias = rng.normal(2.5, 1.0) if a.stress else rng.normal(0, 0.8)   # stress: forecast runs hot
+        wf["temp_c"] = (wf["temp_c"] + rng.normal(bias, 1.8 if a.stress else 1.0, len(wf))).round(1)
         wf["humidity"] = (wf["humidity"] + rng.normal(0, 5, len(wf))).clip(5, 100).round(1)
         wf["wind_kmh"] = (wf["wind_kmh"] * rng.lognormal(0, 0.2, len(wf))).round(1)
         wf["cloud_pct"] = (wf["cloud_pct"] + rng.normal(0, 10, len(wf))).clip(0, 100).round(1)
@@ -116,7 +121,23 @@ def main():
         return df
 
     mdf = pd.concat(M, ignore_index=True)
-    mdf = pd.concat([mdf, mdf.sample(frac=0.005, random_state=a.seed)]).sample(frac=1, random_state=a.seed)  # dupes, shuffled
+    dirt = {}
+    if a.stress:
+        # 1) link drops: remove 6% of meter rows
+        drop = mdf.sample(frac=0.06, random_state=a.seed).index
+        mdf = mdf.drop(drop)
+        # 2) meters reconfigured to kW: 6 random feeder-windows report kW
+        kw = mdf[["window_id", "feeder_id"]].drop_duplicates().sample(6, random_state=a.seed)
+        key = mdf.set_index(["window_id", "feeder_id"]).index
+        hit = key.isin(pd.MultiIndex.from_frame(kw))
+        mdf.loc[hit, "load"] = (mdf.loc[hit, "load"] * 1000).round(1)
+        # 3) blank trip causes
+        trd = pd.concat(TR, ignore_index=True)
+        blank = trd.sample(frac=0.4, random_state=a.seed).index
+        trd.loc[blank, "cause"] = np.nan
+        TR = [trd]
+        dirt = {"meter_rows_dropped": len(drop), "kw_feeder_windows": len(kw), "trip_causes_blanked": len(blank)}
+    mdf = pd.concat([mdf, mdf.sample(frac=0.03 if a.stress else 0.005, random_state=a.seed)]).sample(frac=1, random_state=a.seed)  # dupes, shuffled
     save([mdf], "meter_readings.csv")
     save(S, "shedding_log.csv")
     save(TR, "trip_log.csv")
@@ -129,6 +150,8 @@ def main():
     print(f"wrote {a.windows} windows to {out}")
     print("target days:", ", ".join(pd.Timestamp(t).strftime("%Y-%m-%d") for t in targets))
     print(f"answers in {ans}")
+    if dirt:
+        print("stress dirt injected:", dirt)
 
 
 if __name__ == "__main__":
