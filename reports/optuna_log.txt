@@ -1,0 +1,72 @@
+[     6s] demand features ready (460800, 66)
+[    53s] demand trial 0: 0.3959713114628638 best 0.3960
+[   124s] demand trial 1: 0.40608993688672124 best 0.3960
+[   292s] demand trial 2: 0.3998661870682514 best 0.3960
+[   322s] demand trial 3: 0.3957978581407287 best 0.3958
+[   354s] demand trial 4: 0.3944300905381371 best 0.3944
+[   389s] demand trial 5: 0.489336426583665 best 0.3944
+[   412s] demand trial 6: 0.49357800030893234 best 0.3944
+[   421s] demand trial 7: 0.5021414755210861 best 0.3944
+[   441s] demand trial 8: 0.5011202613585821 best 0.3944
+[   447s] demand trial 9: 0.49087990362966244 best 0.3944
+[   501s] demand trial 10: 0.39524435121601526 best 0.3944
+[   546s] demand trial 11: 0.39412898009013264 best 0.3941
+[   578s] demand trial 12: 0.395462879304574 best 0.3941
+[   618s] demand trial 13: 0.39454484370239035 best 0.3941
+[   627s] demand trial 14: 0.49262127201709854 best 0.3941
+[   641s] demand trial 15: 0.4882076818927266 best 0.3941
+[   685s] demand trial 16: 0.3940523985514098 best 0.3941
+[   729s] demand trial 17: 0.3955364001276827 best 0.3941
+[   739s] demand trial 18: 0.491715679764744 best 0.3941
+[   809s] demand trial 19: 0.39509487651787073 best 0.3941
+[   855s] demand trial 20: 0.3943427517155138 best 0.3941
+[   923s] demand trial 21: 0.3927871723094476 best 0.3928
+[   933s] demand trial 22: 0.48685032317799454 best 0.3928
+[   954s] demand trial 23: 0.48795669117421026 best 0.3928
+[   970s] demand trial 24: 0.4874938227790017 best 0.3928
+[   970s] demand best CV 0.3928 {'n_estimators': 1100, 'learning_rate': 0.0251426292565416, 'num_leaves': 70, 'min_child_samples': 60, 'subsample': 0.9006610563740168, 'subsample_freq': 1, 'colsample_bytree': 0.6330146954897173, 'reg_lambda': 0.010430399992350112, 'verbose': -1, 'n_jobs': -1}
+[  1073s] demand HOLDOUT rmse: current 0.4645 vs tuned 0.4637
+[  1074s] trip features ready
+[  1081s] trip trial 0: 0.7455 best 0.7455
+[  1094s] trip trial 1: 0.7034 best 0.7455
+[  1122s] trip trial 2: 0.7177 best 0.7455
+[  1128s] trip trial 3: 0.7521 best 0.7521
+[  1134s] trip trial 4: 0.7503 best 0.7521
+[  1150s] trip trial 5: 0.7492 best 0.7521
+[  1160s] trip trial 6: 0.7502 best 0.7521
+[  1163s] trip trial 7: 0.7396 best 0.7521
+[  1171s] trip trial 8: 0.7294 best 0.7521
+[  1173s] trip trial 9: 0.7513 best 0.7521
+[  1177s] trip trial 10: 0.7431 best 0.7521
+[  1179s] trip trial 11: 0.7504 best 0.7521
+[  1182s] trip trial 12: 0.7519 best 0.7521
+[  1186s] trip trial 13: 0.7492 best 0.7521
+[  1189s] trip trial 14: 0.7523 best 0.7523
+[  1193s] trip trial 15: 0.7513 best 0.7523
+[  1198s] trip trial 16: 0.7519 best 0.7523
+[  1204s] trip trial 17: 0.7495 best 0.7523
+[  1208s] trip trial 18: 0.7515 best 0.7523
+[  1214s] trip trial 19: 0.7475 best 0.7523
+[  1216s] trip trial 20: 0.7524 best 0.7524
+[  1219s] trip trial 21: 0.7510 best 0.7524
+[  1222s] trip trial 22: 0.7515 best 0.7524
+[  1225s] trip trial 23: 0.7511 best 0.7524
+[  1229s] trip trial 24: 0.7510 best 0.7524
+[  1232s] trip trial 25: 0.7528 best 0.7528
+[  1235s] trip trial 26: 0.7526 best 0.7528
+[  1238s] trip trial 27: 0.7526 best 0.7528
+[  1241s] trip trial 28: 0.7509 best 0.7528
+[  1244s] trip trial 29: 0.7527 best 0.7528
+[  1247s] trip trial 30: 0.7528 best 0.7528
+[  1250s] trip trial 31: 0.7530 best 0.7530
+[  1254s] trip trial 32: 0.7531 best 0.7531
+[  1257s] trip trial 33: 0.7523 best 0.7531
+[  1261s] trip trial 34: 0.7533 best 0.7533
+[  1265s] trip trial 35: 0.7528 best 0.7533
+[  1269s] trip trial 36: 0.7535 best 0.7535
+[  1272s] trip trial 37: 0.7532 best 0.7535
+[  1275s] trip trial 38: 0.7531 best 0.7535
+[  1278s] trip trial 39: 0.7522 best 0.7535
+[  1278s] trip best CV AUC 0.7535 {'n_estimators': 300, 'learning_rate': 0.016032230296172765, 'num_leaves': 10, 'min_child_samples': 309, 'subsample': 0.7308198725032494, 'subsample_freq': 1, 'colsample_bytree': 0.4730965371346134, 'reg_lambda': 8.968096611959865, 'verbose': -1, 'n_jobs': -1}
+[  1290s] trip HOLDOUT auc: current 0.7961 vs tuned 0.7997 (best-F1 0.362 vs 0.371)
+[  1290s] saved reports/tuned_params.json {'demand_accepted': True, 'trip_accepted': True}

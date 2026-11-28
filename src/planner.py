@@ -148,12 +148,12 @@ def greedy_plan(pred, supply, weight, critical, margin=0.05):
 
 
 def _solve_one(args):
-    key, fids, P, S, w, crit, margin = args
-    return key, fids, plan_station_day(P, S, w, crit, margin)
+    key, fids, P, S, w, crit, margin, tl = args
+    return key, fids, plan_station_day(P, S, w, crit, margin, time_limit=tl)
 
 
 def make_plan(pred_df: pd.DataFrame, supply: pd.DataFrame, feeders: pd.DataFrame, margin: float = 0.05,
-              n_jobs: int = -1) -> pd.DataFrame:
+              n_jobs: int = -1, time_limit: float = 2.0) -> pd.DataFrame:
     """pred_df: group, feeder_id, date, hour, demand_mw. Returns pred_df with 'shed' column."""
     from joblib import Parallel, delayed
     f = feeders.set_index("feeder_id")
@@ -166,7 +166,7 @@ def make_plan(pred_df: pd.DataFrame, supply: pd.DataFrame, feeders: pd.DataFrame
         P = part.pivot(index="feeder_id", columns="hour", values="demand_mw").reindex(index=fids, columns=range(24)).fillna(0).values
         S = np.array([sup.get((g, st, d, hh), np.nan) for hh in range(24)], dtype=float)
         S = np.where(np.isfinite(S), S, 1e9)
-        jobs.append(((g, d), fids, P, S, f.loc[fids, "priority_weight"].values, f.loc[fids, "critical"].values, margin))
+        jobs.append(((g, d), fids, P, S, f.loc[fids, "priority_weight"].values, f.loc[fids, "critical"].values, margin, time_limit))
     if n_jobs == 1 or len(jobs) < 4:
         results = [_solve_one(j) for j in jobs]
     else:

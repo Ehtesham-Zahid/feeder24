@@ -141,7 +141,7 @@ def monte_carlo_risk(demand: pd.DataFrame, supply: pd.DataFrame, feeders: pd.Dat
 
 
 def run(folder: str | Path, models_dir: Path = C.MODELS, margin: float | None = None,
-        supply_scale: float = 1.0, n_sims: int = 60, progress=None) -> Result:
+        supply_scale: float = 1.0, n_sims: int = 60, progress=None, time_limit: float = 2.0) -> Result:
     folder = Path(folder)
     problems = validate_folder(folder)
     if problems:
@@ -188,7 +188,8 @@ def run(folder: str | Path, models_dir: Path = C.MODELS, margin: float | None = 
     sup = sup.rename(columns={"window_id": "group"}) if "window_id" in sup else sup.assign(group=C.TRAIN_GROUP)
     sup["date"] = pd.to_datetime(sup["date"])
     sup["available_mw"] = sup["available_mw"] * supply_scale
-    plan = make_plan(rb[["group", "feeder_id", "date", "hour", "demand_mw"]], sup, b.feeders, margin=margin)
+    plan = make_plan(rb[["group", "feeder_id", "date", "hour", "demand_mw"]], sup, b.feeders, margin=margin,
+                     time_limit=time_limit)
     rb = rb.merge(plan[["group", "feeder_id", "date", "hour", "shed"]], on=["group", "feeder_id", "date", "hour"], how="left")
     rb["shed"] = rb["shed"].fillna(0).astype(int)
     f = b.feeders.set_index("feeder_id")

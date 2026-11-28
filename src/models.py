@@ -1,6 +1,9 @@
 """Model wrappers: demand (Task B) and trip risk (Task A)."""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import lightgbm as lgb
 import numpy as np
 import pandas as pd
@@ -11,16 +14,31 @@ TRIP_PARAMS = dict(n_estimators=450, learning_rate=0.03, num_leaves=15, min_chil
                    subsample=0.8, subsample_freq=1, colsample_bytree=0.7, reg_lambda=5.0, verbose=-1, n_jobs=-1)
 
 
+DEFAULT_DEMAND_PARAMS, DEFAULT_TRIP_PARAMS = dict(DEMAND_PARAMS), dict(TRIP_PARAMS)
+
+
+def tuned_params(kind: str) -> dict:
+    """Optuna-tuned params from reports/tuned_params.json, only if they passed the holdout check."""
+    f = Path(__file__).resolve().parent.parent / "reports" / "tuned_params.json"
+    default = DEFAULT_DEMAND_PARAMS if kind == "demand" else DEFAULT_TRIP_PARAMS
+    if f.exists():
+        t = json.loads(f.read_text()).get(kind, {})
+        if t.get("accepted"):
+            return {**default, **t["params"], "verbose": -1, "n_jobs": -1}
+    return dict(default)
+
+
 class DemandModel:
     """Ensemble of two LightGBM regressors:
     * 'ratio' learns demand / baseline (robust to feeder level shifts, rearrangements, unit changes)
     * 'raw' learns demand in MW directly
     Final prediction = average of the two."""
 
-    def __init__(self, cols: list[str]):
+    def __init__(self, cols: list[str], params: dict | None = None):
         self.cols = cols
-        self.m_ratio = lgb.LGBMRegressor(**DEMAND_PARAMS)
-        self.m_raw = lgb.LGBMRegressor(**DEMAND_PARAMS)
+        self.params = params or tuned_params("demand")
+        self.m_ratio = lgb.LGBMRegressor(**self.params)
+        self.m_raw = lgb.LGBMRegressor(**self.params)
 
     def fit(self, X: pd.DataFrame, y: pd.Series):
         m = y.notna()
@@ -45,23 +63,27 @@ class DemandModel:
 
 
 class TripModel:
-    def __init__(self, cols: list[str], threshold: float = 0.15):
+    """LightGBM classifier bagged over 3 random seeds (more stable probabilities)."""
+
+    def __init__(self, cols: list[str], threshold: float = 0.15, params: dict | None = None, seeds=(0, 1, 2)):
         self.cols = cols
         self.threshold = threshold
-        self.m = lgb.LGBMClassifier(**TRIP_PARAMS)
+        self.params = params or tuned_params("trip")
+        self.ms = [lgb.LGBMClassifier(**{**self.params, "random_state": s}) for s in seeds]
         self.rates: pd.Series | None = None
 
     def fit(self, X: pd.DataFrame, y: pd.Series):
-        self.m.fit(X[self.cols], y)
+        for m in self.ms:
+            m.fit(X[self.cols], y)
         return self
 
     def predict_proba(self, X: pd.DataFrame) -> np.ndarray:
-        return self.m.predict_proba(X[self.cols])[:, 1]
+        return np.mean([m.predict_proba(X[self.cols])[:, 1] for m in self.ms], axis=0)
 
     def contributions(self, X: pd.DataFrame) -> pd.DataFrame:
-        c = self.m.predict_proba(X[self.cols], pred_contrib=True)
+        c = np.mean([m.predict_proba(X[self.cols], pred_contrib=True) for m in self.ms], axis=0)
         return pd.DataFrame(c[:, :-1], columns=self.cols, index=X.index).assign(_bias=c[:, -1])
 
     def importance(self) -> pd.Series:
-        g = self.m.booster_.feature_importance("gain")
+        g = np.sum([m.booster_.feature_importance("gain") for m in self.ms], axis=0)
         return pd.Series(g / g.sum(), index=self.cols).sort_values(ascending=False)

@@ -196,7 +196,7 @@ def build_demand_features(b: Bundle, targets: pd.DataFrame) -> pd.DataFrame:
     return X
 
 
-DEMAND_DROP = {"feeder_num"}
+DEMAND_DROP = {"feeder_num", "feeder_age_days"}   # age = time counter, extrapolates on test
 
 
 def demand_feature_cols(X: pd.DataFrame) -> list[str]:
@@ -333,8 +333,44 @@ def feeder_trip_rates(labels: pd.DataFrame, prior_n: float = 200.0) -> pd.Series
     return pd.concat([r, rb])
 
 
-TRIP_DROP = {"feeder_num"}
+TRIP_DROP = {"feeder_num", "feeder_age_days"}
 
 
 def trip_feature_cols(X: pd.DataFrame) -> list[str]:
     return [c for c in X.columns if c not in TRIP_DROP]
+
+
+# ----------------------------------------------------------------------------
+# Forecast-error simulation
+# ----------------------------------------------------------------------------
+# Training history has *observed* weather, but test target days only have a *forecast*.
+# Comparing day-to-day temperature changes (test: forecast - last observed day, std 2.65 C;
+# train: observed - previous observed day, std 2.21 C) implies a forecast error of ~1.5 C.
+# We reproduce that error on target-day weather for training (noise augmentation) and for
+# realistic validation. History-window weather stays clean, exactly as in a test window.
+TARGET_WEATHER_COLS = ["temp", "temp_prev_h", "temp_prev2_h", "temp_3h", "humidity", "heat_index",
+                       "cdd", "hdd", "tmax_today", "tmean_today"]
+
+
+def forecast_noise_weather(weather: pd.DataFrame, seed: int = 0, day_bias: float = 0.8,
+                           hourly: float = 1.2, hum: float = 5.0) -> pd.DataFrame:
+    rng = np.random.default_rng(seed)
+    w = weather.copy()
+    day = w["t"].dt.normalize()
+    keys = pd.MultiIndex.from_arrays([w["group"], day]).unique()
+    bias = pd.Series(rng.normal(0, day_bias, len(keys)), index=keys)
+    w["temp_c"] = w["temp_c"].values + bias.reindex(pd.MultiIndex.from_arrays([w["group"], day])).values \
+        + rng.normal(0, hourly, len(w))
+    w["humidity"] = (w["humidity"] + rng.normal(0, hum, len(w))).clip(5, 100)
+    return w
+
+
+def forecast_view(X: pd.DataFrame, Xn: pd.DataFrame) -> pd.DataFrame:
+    """Demand features where target-day weather comes from the noised build Xn and history from X."""
+    Z = X.copy()
+    for c in TARGET_WEATHER_COLS:
+        Z[c] = Xn[c].values
+    Z["temp_delta_h"] = Z["temp"] - X["temp_hist_h"]
+    Z["temp_delta_lag1"] = Z["temp"] - (X["temp"] - X["temp_delta_lag1"])
+    Z["tmean_delta"] = Z["tmean_today"] - (X["tmean_today"] - X["tmean_delta"])
+    return Z

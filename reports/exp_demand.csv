@@ -1,0 +1,6 @@
+variant,JulOct25_clean,JulOct25_fcst,AprJun26_clean,AprJun26_fcst
+V0 current,0.402,0.421,0.4475,0.473
+V1 drop age,0.4002,0.4189,0.448,0.4741
+V2 drop age + temp sensitivity,0.3991,0.4188,0.4465,0.4748
+V3 V1 + noise-aug train,0.406,0.4122,0.4547,0.4649
+V4 V1 + slower lr/more trees,0.3994,0.4185,0.4475,0.4731

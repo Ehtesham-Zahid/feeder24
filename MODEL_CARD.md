@@ -13,54 +13,78 @@
 | Meter = 0 (voltage 0) while shed or tripped; partial-hour sheds under-read | hourly off-fraction from logs; these hours excluded from demand targets |
 | **Pick-up**: first hour after k shed hours is inflated (measured +16% at k=1, +29% at k=2) | excluded from demand targets (demand = load *if left on*) |
 | Hour after a trip restoration, unexplained zero hours, readings > 1.6× capacity, pre-commissioning (F40) | excluded |
-| **Leakage**: `complaints_24h` in training is archived *after* trips (single-feature AUC 0.88); test value is a 00:00 snapshot | trained on the **previous day's block-3 count**, the same quantity as the snapshot |
+| **Leakage**: `complaints_24h` in training is archived *after* trips (single-feature AUC 0.88); test value is a 00:00 snapshot | trained on the **previous day's block-3 count**. Verified: it relates to the previous day's trips the same way the test snapshot does (≈1.7 / 5.1 / 9.3 complaints after 0 / 1 / 2+ trips, vs 1.7 / 5.4 / 10.4 in test) |
 | Feeder rearrangement: F12 lost ~40% of its load in Feb 2026 when F40 (same station) was commissioned | all load features are relative to each feeder's own last 7 days |
 
 Result: 381k of 468k training feeder-hours are "clean demand".
 
 ## Features (`src/features.py`)
 Every feature uses only what a test window provides: the 7 history days, the target-day weather forecast, calendar and the static feeder table. One code path builds training rows (sliding over history) and test rows.
-* **Demand (66 features):** 7-day same-hour mean/median/max/std, yesterday and last week same hour, adjacent-hour profile, 1/3/7-day level and trend, hour share of the daily load. Forecast temperature, humidity, heat index, cooling degree, and **temperature delta vs the same hour last week**. Calendar (weekday, holidays ± 1 day, Ramadan, season). Static feeder attributes. Ratio versions of the lags.
-* **Trip (60 features):** block-level forecast wind, rain, temperature and humidity. Trips in the last 1/3/7 days (by cause and same block), days since the last trip, station-wide trips. Last week's peak and mean load, voltage, shed hours. **Forecast block peak ÷ capacity** (from model B; in training, out-of-fold forecasts). Smoothed per-feeder and per-feeder-block trip rate (target encoding fitted inside each training fold). Interaction terms: wind×rain×age and heat×loading.
+* **Demand (65 features):** 7-day same-hour mean/median/max/std, yesterday and last week same hour, adjacent-hour profile, 1/3/7-day level and trend, hour share of the daily load. Forecast temperature, humidity, heat index, cooling degree, and temperature delta vs the same hour last week. Calendar (weekday, holidays ± 1 day, Ramadan, season). Static feeder attributes. Ratio versions of the lags.
+* **Trip (59 features):** block-level forecast wind, rain, temperature and humidity. Trips in the last 1/3/7 days (by cause and same block), days since the last trip, station-wide trips. Last week's peak and mean load, voltage, shed hours. Forecast block peak ÷ capacity (from model B; in training, out-of-fold forecasts). Smoothed per-feeder and per-feeder-block trip rate (target encoding fitted inside each training fold). Weather×age and heat×loading interactions.
+* **Removed after audit:** `feeder_age_days`. It's a disguised time counter, and every test value lies beyond the training range, so trees can't extrapolate it. Removing it costs nothing in CV.
+
+## Forecast-error handling (new)
+Training history has observed weather, but test target days only have a forecast. Day-to-day temperature changes are wider in test (forecast vs last observed day: std 2.65 °C) than in history (2.21 °C), which implies about 1.5 °C forecast error.
+- **Training:** we add that error (a daily bias of N(0, 0.8) plus hourly N(0, 1.2) to temperature, and ±5 to humidity) to target-day weather only. History weather stays clean, exactly as in a test window.
+- **Validation:** uses an independently noised copy, so CV reflects real test conditions.
 
 ## Models (`src/models.py`) and tuning
-* **B:** an average of two LightGBM regressors (900 trees, 63 leaves, lr 0.045). One predicts demand ÷ 7-day baseline, which is robust to level shifts; the other predicts raw MW. Output is clipped to [0, 1.6 × capacity].
-* **A:** LightGBM classifier (450 trees, 15 leaves, lr 0.03, strong regularisation, min_child 100).
-* **C:** a mixed-integer program per station-day (SciPy/HiGHS, 2-second limit, solved in parallel) that minimises priority-weighted unserved load. The constraints model:
+* **B:** an average of two LightGBM regressors. One predicts demand ÷ 7-day baseline, which is robust to level shifts; the other predicts raw MW.
+* **A:** a LightGBM classifier **bagged over 3 seeds**.
+* **Optuna (TPE) hyperparameter search** (`scripts/tune_optuna.py`):
+  - It runs only on **3 purged time folds from Mar 2025 – Mar 2026**.
+  - **Apr–Jun 2026 is an untouched holdout.** Tuned params are adopted only if they also beat the current params there.
+  - Demand objective: RMSE on forecast-noised weather (25 trials). Trip objective: AUC (40 trials).
+
+  | | Current → tuned (holdout, never seen by Optuna) | Accepted |
+  |---|---|---|
+  | B | RMSE 0.4645 → **0.4637** | yes |
+  | A | AUC 0.7961 → **0.7997**, best F1 0.362 → 0.371 | yes |
+
+  Tuned **B**: 1100 trees, learning rate 0.025, 70 leaves, min_child 60, subsample 0.90, colsample 0.63.
+  Tuned **A**: 300 trees, learning rate 0.016, **10 leaves, min_child 309**, colsample 0.47, L2 9.0. That's *more* regularized than before.
+* **C:** a mixed-integer program per station-day (SciPy/HiGHS; 6 s per station-day offline, 2 s in the dashboard) that minimises priority-weighted unserved load. The constraints model:
   - the pick-up surge, exactly (k ≤ 3)
   - the 6 h/day and 2 h consecutive limits, as soft constraints with a penalty of 15
   - critical feeders as never shed
   - two MW-slack overload layers: one at forecast × (1 + margin), penalised in proportion to the trip risk, and one at the point forecast, penalised by the whole station's loss
 
-  A greedy fallback is used if the solver fails. An exact simulator of all 6 replay rules (`src/simulator.py`) scores every plan.
+  An exact simulator of the 6 replay rules (`src/simulator.py`) scores every plan.
 
-## Validation approach
-4 contiguous time folds over Mar 2025 – Jun 2026 with an **8-day purge**, and a separate check on **Jul–Oct 2025** (the same season as the test windows). No tuning against the scoreboard.
+## Validation approach and results
+4 contiguous time folds over Mar 2025 – Jun 2026 with an **8-day purge**, and a separate check on **Jul–Oct 2025** (the same months as the test windows). Demand is scored on **forecast-noised weather**. No tuning against the scoreboard.
 
-| Metric | All CV folds | Jul–Oct 2025 |
+| Metric (out-of-fold) | Before audit | **Now** |
 |---|---|---|
-| **B** RMSE (MW) | **0.382** | **0.401** |
-| B R² | 0.949 | 0.946 |
-| Baselines: 7-day same-hour mean / last week | 0.756 / 0.741 | |
-| **A** ROC-AUC | **0.770** | **0.767** |
-| A F1 at the cut-off | 0.287 (P 0.24, R 0.36) | 0.283 |
+| B RMSE, Jul–Oct, forecast weather | 0.421 | **0.409 MW** |
+| B RMSE, Jul–Oct, perfect weather (old protocol) | 0.401 | 0.405 |
+| B R², Jul–Oct, forecast weather | — | 0.944 |
+| B RMSE, all folds, forecast weather | — | 0.392 (baselines: 7-day mean 0.756, last week 0.741) |
+| **A ROC-AUC**, all folds | 0.770 | **0.774** (Jul–Oct 0.770) |
+| **A F1** at the cut-off | 0.287 | **0.290** (P 0.23, R 0.38) |
 
-**Classification cut-off:** `trip_flag = trip_prob ≥ 0.13`. It's the median of the plateau within 0.005 of the best out-of-fold F1, fixed before any test score. The base rate is 5.3%.
+On the hard stress set (supply 58–95% of demand, a forecast that runs 2.5 °C hot, dirty files):
+- demand RMSE improved 0.544 → **0.482**
+- shedding cost improved 62.7k → **61.1k**
 
-**Shedding safety margin:** **0.08**. Plans for 36 Jul–Oct validation days were replayed against real demand with the exact rules. Validation supply was synthesised from the supply ÷ forecast ratio profiles seen in the test inputs.
+**Classification cut-off:** `trip_flag = trip_prob ≥ 0.1325`. It's the median of the plateau within 0.005 of the best out-of-fold F1, fixed before any test score. The base rate is 5.3%.
+
+**Shedding safety margin:** **0.08**. Plans for 36 Jul–Oct validation days were replayed against real demand, using realistic forecast-error OOF predictions. Validation supply was synthesised from the supply ÷ forecast ratio profiles seen in the test inputs.
 
 | Margin | 0 | 0.04 | **0.08** | 0.12 | 0.20 |
 |---|---|---|---|---|---|
-| Cost | 47.4k | 30.1k | **28.5k** | 31.8k | 42.2k |
+| Cost | 58.3k | 35.5k | **30.7k** | 32.4k | 41.2k |
 
-The no-plan cost is 153k, so the plan cuts cost by **81%**. Forecast error used for the risk simulation: σ = 6.0% at station level and 10.7% at feeder level.
+The no-plan cost is 157.9k, so the plan cuts cost by **81%**. Forecast error used for the risk simulation: σ = 6.5% at station level and 10.8% at feeder level.
 
 ## Size and run time
-* Models: **4.6 MB** (demand 4.2 MB, trip 0.34 MB).
-* Full training with CV and margin tuning: about 9.5 min on an 8-core laptop.
-* **Inference on all 15 test windows** (load, clean, A, B, C, Monte-Carlo risk): **about 20 s**. Most of that is the MILP. On 5 windows it takes 13 s.
+* Models: **6.3 MB**.
+* Full training with CV and margin tuning: about 11 min. Optuna search: about 22 min (one-off).
+* **Inference on all 15 test windows:** about 46 s with the 6 s solver (submission run), or about 25 s with the dashboard's 2 s solver.
 
 ## Limitations
-- Training uses observed weather, but test days use a forecast, so real error on test days will be somewhat higher.
+- Forecast error is estimated indirectly, so its exact size is uncertain.
 - Task C validation supply is synthetic.
 - "Off-hours" for rules 5 and 6 are interpreted as instructed shed hours. Each target day starts with k = 0.
+- `datasets/new_windows` and `datasets/stress_test` reuse training days, so they test robustness, not generalization.

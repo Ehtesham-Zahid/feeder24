@@ -29,6 +29,8 @@ def main():
     ap.add_argument("--station", default=None, help="print the briefing for this station (e.g. GS1)")
     ap.add_argument("--window", type=int, default=None, help="print the briefing for this window id")
     ap.add_argument("--sims", type=int, default=60, help="Monte-Carlo simulations per station-day")
+    ap.add_argument("--solver-seconds", type=float, default=6.0,
+                    help="optimiser time per station-day (more = better plans; the dashboard uses 2)")
     args = ap.parse_args()
 
     t = time.time()
@@ -39,7 +41,8 @@ def main():
 
     print(f"FEEDER-24 · running models on {args.input}")
     try:
-        res = run(args.input, margin=args.margin, supply_scale=args.supply_scale, n_sims=args.sims, progress=progress)
+        res = run(args.input, margin=args.margin, supply_scale=args.supply_scale, n_sims=args.sims, progress=progress,
+                  time_limit=args.solver_seconds)
     except FolderFormatError as e:
         print(f"ERROR: {e.folder} is not in the data/test format:")
         for p in e.problems:

@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import copy
 import json
 import time
 import warnings
@@ -20,7 +21,7 @@ from sklearn.metrics import f1_score, roc_auc_score, precision_score, recall_sco
 from . import config as C
 from .data import load_folder
 from .features import (build_demand_features, build_trip_features, demand_feature_cols,
-                       feeder_trip_rates, trip_feature_cols)
+                       feeder_trip_rates, forecast_noise_weather, forecast_view, trip_feature_cols)
 from .models import DemandModel, TripModel
 from .planner import make_plan
 from .simulator import replay
@@ -64,20 +65,31 @@ def main():
     tg["date"] = tg["t"].dt.normalize()
     tg["hour"] = tg["t"].dt.hour
     tg = tg[tg["date"] >= START].reset_index(drop=True)
-    Xb = build_demand_features(b, tg)
+    Xb_clean = build_demand_features(b, tg)
+    # target-day weather in test is a FORECAST (~1.5 C error): train on a noised copy (augmentation)
+    # and validate on an independently noised copy, so CV reflects real test conditions.
+    bn, bv = copy.copy(b), copy.copy(b)
+    bn.weather = forecast_noise_weather(b.weather, seed=0)
+    bv.weather = forecast_noise_weather(b.weather, seed=1)
+    Xb = forecast_view(Xb_clean, build_demand_features(bn, tg))       # training view
+    Xb_val = forecast_view(Xb_clean, build_demand_features(bv, tg))   # realistic validation view
     cols_b = demand_feature_cols(Xb)
     y = tg["demand"]
     folds = make_folds(tg["date"])
     oof = np.full(len(tg), np.nan)
+    oof_clean = np.full(len(tg), np.nan)
     for i, (tr, va) in enumerate(folds):
         m = DemandModel(cols_b).fit(Xb[tr], y[tr])
-        oof[va] = m.predict(Xb[va])
-        log(f"demand fold {i}: rmse={rmse(oof[va][y[va].notna()], y[va].dropna()):.4f}")
+        oof[va] = m.predict(Xb_val[va])
+        oof_clean[va] = m.predict(Xb_clean[va])
+        log(f"demand fold {i}: rmse(forecast wx)={rmse(oof[va][y[va].notna()], y[va].dropna()):.4f}")
     ok = y.notna().values
     season = ((tg["date"] >= SEASON[0]) & (tg["date"] <= SEASON[1])).values & ok
     metrics = {
         "demand_oof_rmse": rmse(oof[ok], y[ok]), "demand_oof_r2": r2(oof[ok], y[ok]),
         "demand_season_rmse": rmse(oof[season], y[season]), "demand_season_r2": r2(oof[season], y[season]),
+        "demand_season_rmse_perfect_weather": rmse(oof_clean[season], y[season]),
+        "demand_params": DemandModel(cols_b).params,
         "demand_baseline_rmse": rmse(Xb["baseline"][ok], y[ok]),
         "demand_lag7_rmse": rmse(Xb["lag7"].fillna(Xb["baseline"])[ok], y[ok]),
     }
@@ -111,7 +123,7 @@ def main():
     a["group"] = C.TRAIN_GROUP
     a = a[a["date"] >= START].reset_index(drop=True)
     leak_auc = roc_auc_score(a["trip"], a["complaints_24h"])
-    dpred = tg[["group", "feeder_id", "date", "hour"]].assign(demand_mw=np.where(np.isnan(oof), Xb["baseline"], oof))
+    dpred = tg[["group", "feeder_id", "date", "hour"]].assign(demand_mw=np.where(np.isnan(oof), Xb_val["baseline"], oof))
     afolds = make_folds(a["date"])
     oof_a = np.full(len(a), np.nan)
     for i, (tr, va) in enumerate(afolds):
@@ -135,6 +147,7 @@ def main():
         "trip_oof_precision": precision_score(a["trip"], oof_a >= threshold),
         "trip_oof_recall": recall_score(a["trip"], oof_a >= threshold),
         "trip_base_rate": float(a["trip"].mean()), "complaints_leak_auc": leak_auc,
+        "trip_params": TripModel(cols_a).params,
     })
     pd.DataFrame({"threshold": ths, "f1": f1s}).to_csv(C.REPORTS / "trip_threshold_curve.csv", index=False)
     log("trip metrics", {k: v for k, v in metrics.items() if k.startswith("trip") or k.startswith("compl")})

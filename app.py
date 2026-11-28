@@ -222,7 +222,7 @@ with tab_scores:
     scores = pd.DataFrame([
         ["A · Trip risk", "ROC-AUC", f"{META['trip_oof_auc']:.3f}", "0.5 = random guess"],
         ["A · Trip risk", "F1", f"{META['trip_oof_f1']:.3f}", f"cut-off {META['threshold']:.2f}; only {META['trip_base_rate']:.0%} of blocks have a trip"],
-        ["B · Demand", "RMSE", f"{META['demand_season_rmse']:.3f} MW", f"Jul–Oct days; simple last-week baseline {META['demand_lag7_rmse']:.3f} MW"],
+        ["B · Demand", "RMSE", f"{META['demand_season_rmse']:.3f} MW", f"Jul–Oct days with forecast-like weather; last-week baseline {META['demand_lag7_rmse']:.3f} MW"],
         ["B · Demand", "R²", f"{META['demand_season_r2']:.3f}", "1.0 = perfect"],
         ["C · Shedding", "Replay cost", f"{best['cost']:,.0f}", f"vs {best['no_shed_cost']:,.0f} with no plan ({1 - best['cost'] / best['no_shed_cost']:.0%} lower)"],
         ["C · Shedding", "Safety margin", f"{META['margin']:.2f}", "chosen by replaying plans on validation days"],
@@ -237,8 +237,8 @@ with tab_scores:
     st.markdown(
         "- **Cleaning:** UTC → Pakistan time, kW meters converted to MW, duplicates removed, "
         "shed / tripped / pick-up hours excluded from demand.\n"
-        "- **Demand (B):** LightGBM on the last 7 days of load, the weather forecast and the calendar.\n"
-        "- **Trip risk (A):** LightGBM on weather, recent trips, forecast load vs capacity and asset age.\n"
+        "- **Demand (B):** LightGBM on the last 7 days of load, the weather forecast and the calendar; trained with simulated forecast error.\n"
+        "- **Trip risk (A):** LightGBM (3-seed bag) on weather, recent trips, forecast load vs capacity and asset age.\n- **Tuning:** Optuna on time folds; settings kept only if they also win on an untouched Apr–Jun holdout.\n"
         "- **Shedding (C):** an optimiser picks the cheapest set of feeders to switch off each hour, "
         "respecting the 2-hour, 6-hour, critical-feeder and pick-up rules.")
 

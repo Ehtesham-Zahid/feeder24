@@ -1,0 +1,41 @@
+{
+  "protocol": "Optuna TPE on 3 purged time folds (2025-03-08..2026-03-23); accepted only if better on untouched holdout 2026-04-01..2026-06-30",
+  "demand": {
+    "accepted": true,
+    "params": {
+      "n_estimators": 1100,
+      "learning_rate": 0.0251426292565416,
+      "num_leaves": 70,
+      "min_child_samples": 60,
+      "subsample": 0.9006610563740168,
+      "subsample_freq": 1,
+      "colsample_bytree": 0.6330146954897173,
+      "reg_lambda": 0.010430399992350112,
+      "verbose": -1,
+      "n_jobs": -1
+    },
+    "cv_rmse_best": 0.3927871723094476,
+    "holdout_rmse_current": 0.4644860047505672,
+    "holdout_rmse_tuned": 0.46371291420632277,
+    "trials": 25
+  },
+  "trip": {
+    "accepted": true,
+    "params": {
+      "n_estimators": 300,
+      "learning_rate": 0.016032230296172765,
+      "num_leaves": 10,
+      "min_child_samples": 309,
+      "subsample": 0.7308198725032494,
+      "subsample_freq": 1,
+      "colsample_bytree": 0.4730965371346134,
+      "reg_lambda": 8.968096611959865,
+      "verbose": -1,
+      "n_jobs": -1
+    },
+    "cv_auc_best": 0.7535156992309497,
+    "holdout_auc_current": 0.7960795971779699,
+    "holdout_auc_tuned": 0.7997454625625853,
+    "trials": 40
+  }
+}
