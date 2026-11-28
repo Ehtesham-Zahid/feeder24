@@ -16,7 +16,7 @@ from pathlib import Path
 import pandas as pd
 
 from src import config as C
-from src.pipeline import run, write_submissions
+from src.pipeline import FolderFormatError, run, write_submissions
 from src.report import briefing_lines, html_report
 
 
@@ -40,8 +40,12 @@ def main():
     print(f"FEEDER-24 · running models on {args.input}")
     try:
         res = run(args.input, margin=args.margin, supply_scale=args.supply_scale, n_sims=args.sims, progress=progress)
-    except FileNotFoundError as e:
-        print(f"ERROR: {e}")
+    except FolderFormatError as e:
+        print(f"ERROR: {e.folder} is not in the data/test format:")
+        for p in e.problems:
+            print("  -", p.replace("`", ""))
+        print("Expected the 7 CSVs of data/test (meter_readings, shedding_log, trip_log, weather, "
+              "task_a_rows, task_b_rows, station_supply) for feeders F01-F40.")
         sys.exit(1)
     paths = write_submissions(res, Path(args.out))
     rep = Path(args.out) / "daily_plan_report.html"

@@ -15,7 +15,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from src import config as C
-from src.pipeline import load_models, run
+from src.pipeline import REQUIRED, FolderFormatError, load_models, run, validate_folder
 from src.planner import plan_station_day
 from src.report import briefing_lines, html_report, zip_bundle
 from src.simulator import replay_station_day
@@ -110,10 +110,25 @@ def cached_run(folder: str, margin: float, supply_scale: float, n_sims: int, _st
 
 
 def find_data_folder(root: Path) -> Path | None:
+    """Pick the folder inside an extracted ZIP that has the most of the 7 required CSVs."""
+    best, best_n = None, 0
     for p in [root, *root.rglob("*")]:
-        if p.is_dir() and (p / "task_b_rows.csv").exists():
-            return p
-    return None
+        if p.is_dir() and "__MACOSX" not in p.parts:
+            n = sum((p / f).exists() for f in REQUIRED)
+            if n > best_n:
+                best, best_n = p, n
+    return best
+
+
+def show_format_error(folder: str, problems: list[str]):
+    st.error("**This folder is not in the FEEDER-24 `data/test` format**, so the models can't run on it.")
+    st.markdown(f"Checked: `{folder}`")
+    st.markdown("**What's wrong:**\n" + "\n".join(f"- {p}" for p in problems[:12]))
+    with st.expander("Expected layout (same as data/test)", expanded=True):
+        st.dataframe(pd.DataFrame([{"file": f, "required columns": ", ".join(c), "optional": "window_id"}
+                                   for f, c in REQUIRED.items()]), use_container_width=True, hide_index=True)
+        st.caption("Feeders must be F01–F40 from feeders.csv. Try the bundled test folder, "
+                   "`datasets/new_windows.zip` or `datasets/stress_test.zip`.")
 
 
 # ----------------------------------------------------------------------------- sidebar
@@ -194,14 +209,24 @@ folder, margin_p, scale_p, sims_p, stamp = params
 if not folder or not Path(folder).exists():
     st.error(f"Folder not found: {folder}")
     st.stop()
+problems = validate_folder(Path(folder))
+if problems:
+    show_format_error(folder, problems)
+    st.stop()
 
 with st.status("Running the full pipeline on the folder…", expanded=False) as status:
     try:
         res = cached_run(folder, margin_p, scale_p, sims_p, stamp)
         status.update(label=f"Pipeline finished in {res.timings['total_s']} s", state="complete")
+    except FolderFormatError as e:
+        status.update(label="Folder format not recognised", state="error")
+        show_format_error(e.folder, e.problems)
+        st.stop()
     except Exception as e:
         status.update(label="Pipeline failed", state="error")
-        st.exception(e)
+        st.error(f"The pipeline stopped: {e.__class__.__name__}: {e}")
+        with st.expander("Technical details"):
+            st.exception(e)
         st.stop()
 
 D, TR, SH, CO = res.demand, res.trips, res.station_hourly, res.costs

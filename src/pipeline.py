@@ -49,10 +49,55 @@ def load_models(models_dir: Path = C.MODELS):
     return dm, tm, meta
 
 
+# Expected input layout (same as data/test). window_id is optional (a folder without it is one window).
+REQUIRED = {
+    "meter_readings.csv": ["feeder_id", "ts", "load", "voltage_kv"],
+    "shedding_log.csv": ["feeder_id", "date", "start_time", "end_time"],
+    "trip_log.csv": ["feeder_id", "trip_time", "restored_time", "cause"],
+    "weather.csv": ["ts_local", "temp_c", "humidity", "wind_kmh", "rain_mm", "cloud_pct"],
+    "task_a_rows.csv": ["row_id", "feeder_id", "date", "block", "complaints_24h"],
+    "task_b_rows.csv": ["row_id", "feeder_id", "date", "hour"],
+    "station_supply.csv": ["grid_station", "date", "hour", "available_mw"],
+}
+
+
+class FolderFormatError(ValueError):
+    """The folder is not in the data/test layout. .problems lists what is wrong."""
+
+    def __init__(self, folder, problems):
+        self.folder, self.problems = str(folder), problems
+        super().__init__(f"Folder {folder} is not in the data/test format: " + "; ".join(problems))
+
+
+def validate_folder(folder: Path) -> list[str]:
+    """Return a list of human-readable problems (empty = folder is usable)."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return [f"folder does not exist: {folder}"]
+    problems = []
+    known = set(pd.read_csv(C.DATA / "feeders.csv")["feeder_id"])
+    for name, cols in REQUIRED.items():
+        f = folder / name
+        if not f.exists():
+            problems.append(f"missing file `{name}`")
+            continue
+        try:
+            head = pd.read_csv(f, nrows=200)
+        except Exception as e:  # unreadable / not CSV
+            problems.append(f"`{name}` cannot be read as CSV ({e.__class__.__name__})")
+            continue
+        miss = [c for c in cols if c not in head.columns]
+        if miss:
+            problems.append(f"`{name}` is missing columns {', '.join(miss)} (found: {', '.join(map(str, head.columns[:8]))})")
+        elif "feeder_id" in head.columns:
+            unknown = sorted(set(head["feeder_id"].astype(str)) - known)
+            if unknown:
+                problems.append(f"`{name}` has feeders not in feeders.csv: {', '.join(unknown[:5])}")
+    return problems
+
+
 def _check_folder(folder: Path) -> list[str]:
-    need = ["meter_readings.csv", "shedding_log.csv", "trip_log.csv", "weather.csv",
-            "task_a_rows.csv", "task_b_rows.csv", "station_supply.csv"]
-    return [n for n in need if not (folder / n).exists()]
+    return validate_folder(folder)
 
 
 def monte_carlo_risk(demand: pd.DataFrame, supply: pd.DataFrame, feeders: pd.DataFrame,
@@ -98,9 +143,9 @@ def monte_carlo_risk(demand: pd.DataFrame, supply: pd.DataFrame, feeders: pd.Dat
 def run(folder: str | Path, models_dir: Path = C.MODELS, margin: float | None = None,
         supply_scale: float = 1.0, n_sims: int = 60, progress=None) -> Result:
     folder = Path(folder)
-    missing = _check_folder(folder)
-    if missing:
-        raise FileNotFoundError(f"Folder {folder} is missing: {', '.join(missing)}")
+    problems = validate_folder(folder)
+    if problems:
+        raise FolderFormatError(folder, problems)
     tick = time.time()
     timings = {}
     say = progress or (lambda *_: None)
