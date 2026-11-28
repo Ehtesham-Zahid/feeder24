@@ -1,0 +1,7 @@
+lgbm (current)         AUC 0.7740 bestF1 0.2887
+logistic               AUC 0.7522 bestF1 0.2680
+blend prob w=0.1       AUC 0.7745 bestF1 0.2890
+blend prob w=0.2       AUC 0.7742 bestF1 0.2860
+blend prob w=0.3       AUC 0.7733 bestF1 0.2850
+JulOct25 {'ratio': 0.4131, 'raw': 0.4115, 'resid': 0.4146, 'blend0.3': 0.4089, 'blend0.4': 0.4087, 'blend0.5': 0.4087, 'blend0.6': 0.409, 'blend0.7': 0.4096, '3way': 0.4079, '2noise_blend0.5': 0.4103} 167s
+AprJun26 {'ratio': 0.4674, 'raw': 0.4705, 'resid': 0.469, 'blend0.3': 0.4652, 'blend0.4': 0.4642, 'blend0.5': 0.4637, 'blend0.6': 0.4636, 'blend0.7': 0.4639, '3way': 0.4622, '2noise_blend0.5': 0.4612} 330s

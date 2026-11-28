@@ -29,28 +29,39 @@ def tuned_params(kind: str) -> dict:
 
 
 class DemandModel:
-    """Ensemble of two LightGBM regressors:
-    * 'ratio' learns demand / baseline (robust to feeder level shifts, rearrangements, unit changes)
-    * 'raw' learns demand in MW directly
-    Final prediction = average of the two."""
+    """Ensemble of three LightGBM regressors with different targets (diversity):
+    * 'ratio' learns demand / 7-day baseline (robust to level shifts, rearrangements, unit changes)
+    * 'raw'   learns demand in MW directly
+    * 'resid' learns demand minus the same hour last week, with Huber loss (robust to outliers)
+    Final prediction = equal-weight average (validated: better than any pair on both CV seasons)."""
 
     def __init__(self, cols: list[str], params: dict | None = None):
         self.cols = cols
         self.params = params or tuned_params("demand")
         self.m_ratio = lgb.LGBMRegressor(**self.params)
         self.m_raw = lgb.LGBMRegressor(**self.params)
+        self.m_resid = lgb.LGBMRegressor(**{**self.params, "objective": "huber"})
+
+    @staticmethod
+    def _anchor(X: pd.DataFrame) -> np.ndarray:
+        return X["lag7"].fillna(X["baseline"]).values
 
     def fit(self, X: pd.DataFrame, y: pd.Series):
         m = y.notna()
-        self.m_ratio.fit(X.loc[m, self.cols], (y[m] / X.loc[m, "baseline"]).clip(0, 4))
-        self.m_raw.fit(X.loc[m, self.cols], y[m])
+        Xm = X.loc[m]
+        self.m_ratio.fit(Xm[self.cols], (y[m] / Xm["baseline"]).clip(0, 4))
+        self.m_raw.fit(Xm[self.cols], y[m])
+        self.m_resid.fit(Xm[self.cols], y[m].values - self._anchor(Xm))
         return self
 
     def predict(self, X: pd.DataFrame) -> np.ndarray:
         p1 = self.m_ratio.predict(X[self.cols]) * X["baseline"].values
         p2 = self.m_raw.predict(X[self.cols])
         cap = X["capacity_mw"].values * 1.6
-        return np.clip(0.5 * p1 + 0.5 * p2, 0.0, cap)
+        if getattr(self, "m_resid", None) is None:          # models saved before the 3-model ensemble
+            return np.clip(0.5 * p1 + 0.5 * p2, 0.0, cap)
+        p3 = self.m_resid.predict(X[self.cols]) + self._anchor(X)
+        return np.clip((p1 + p2 + p3) / 3, 0.0, cap)
 
     def contributions(self, X: pd.DataFrame) -> pd.DataFrame:
         """Per-row feature contributions (SHAP values) of the raw-MW model, for explanations."""

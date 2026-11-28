@@ -28,11 +28,11 @@ from scipy.sparse import lil_matrix
 from . import config as C
 from .simulator import replay_station_day
 
-MARGIN_LAYER_PENALTY = 0.5
+MARGIN_LAYER_PENALTY = 0.25   # validated on 2 independent day sets (0.1 and 0.5 both worse)
 
 
 def plan_station_day(pred: np.ndarray, supply: np.ndarray, weight: np.ndarray, critical: np.ndarray,
-                     margin: float = 0.05, time_limit: float = 2.0) -> np.ndarray:
+                     margin: float = 0.05, time_limit: float = 2.0, buffer_penalty: float | None = None) -> np.ndarray:
     """pred: (n, 24) forecast demand. Returns shed matrix (n, 24) of 0/1."""
     n, H = pred.shape
     crit = critical.astype(bool)
@@ -69,7 +69,8 @@ def plan_station_day(pred: np.ndarray, supply: np.ndarray, weight: np.ndarray, c
         #  * margin layer (s):  eating into the safety buffer raises the trip probability roughly
         #    linearly, so each MW costs station_loss * 0.5 / buffer_size
         buffer = max(margin * supply[h], 0.5)
-        c[io(h)] = MARGIN_LAYER_PENALTY * station_loss[h] / buffer + 0.01
+        bp = MARGIN_LAYER_PENALTY if buffer_penalty is None else buffer_penalty
+        c[io(h)] = bp * station_loss[h] / buffer + 0.01
         c[io0(h)] = station_loss[h] + 1.0
 
     rows, lo, hi = [], [], []

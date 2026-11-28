@@ -1,9 +1,9 @@
 {
-  "demand_oof_rmse": 0.39203466510919893,
-  "demand_oof_r2": 0.9460012014795497,
-  "demand_season_rmse": 0.4090490643692333,
-  "demand_season_r2": 0.9435973404022493,
-  "demand_season_rmse_perfect_weather": 0.4049932991786714,
+  "demand_oof_rmse": 0.3914434267958799,
+  "demand_oof_r2": 0.9461639528229217,
+  "demand_season_rmse": 0.40880213467436416,
+  "demand_season_r2": 0.9436654167722935,
+  "demand_season_rmse_perfect_weather": 0.4046393986308643,
   "demand_params": {
     "n_estimators": 1100,
     "learning_rate": 0.0251426292565416,
@@ -18,15 +18,15 @@
   },
   "demand_baseline_rmse": 0.7558304843593076,
   "demand_lag7_rmse": 0.7410112040557107,
-  "sigma_station": 0.06531268726806433,
-  "sigma_feeder": 0.10746871192810556,
-  "trip_oof_auc": 0.7740354407935252,
-  "trip_season_auc": 0.7702960125737696,
+  "sigma_station": 0.06530947814818731,
+  "sigma_feeder": 0.10742902920453501,
+  "trip_oof_auc": 0.7740319283111362,
+  "trip_season_auc": 0.7702951865205041,
   "trip_threshold": 0.1325,
-  "trip_oof_f1": 0.2895331325301205,
-  "trip_season_f1": 0.29098503306648105,
-  "trip_oof_precision": 0.23229119468358253,
-  "trip_oof_recall": 0.3842118411191606,
+  "trip_oof_f1": 0.2888427411742496,
+  "trip_season_f1": 0.29239357990230286,
+  "trip_oof_precision": 0.2321347291761493,
+  "trip_oof_recall": 0.38221333999500373,
   "trip_base_rate": 0.053033916269210384,
   "complaints_leak_auc": 0.8845095021578367,
   "trip_params": {
@@ -41,10 +41,10 @@
     "verbose": -1,
     "n_jobs": -1
   },
-  "margin": 0.08,
+  "margin": 0.1,
   "threshold": 0.1325,
-  "model_size_mb": 6.33,
-  "train_time_s": 642.1,
+  "model_size_mb": 9.25,
+  "train_time_s": 791.3,
   "n_demand_rows": 375544,
   "n_trip_rows": 75480,
   "demand_features": [
@@ -201,5 +201,7 @@
     "hours_shed": 22755,
     "hours_tripped": 14258
   },
-  "trained_at": "2026-11-28T15:48:18"
+  "trained_at": "2026-11-28T16:52:28",
+  "buffer_penalty": 0.25,
+  "margin_selection": "pooled replay cost over 3 independent sets of 36 validation days (reports/margin_selection.csv)"
 }

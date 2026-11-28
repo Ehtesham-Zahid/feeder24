@@ -30,7 +30,12 @@ Training history has observed weather, but test target days only have a forecast
 - **Validation:** uses an independently noised copy, so CV reflects real test conditions.
 
 ## Models (`src/models.py`) and tuning
-* **B:** an average of two LightGBM regressors. One predicts demand ÷ 7-day baseline, which is robust to level shifts; the other predicts raw MW.
+* **B:** an equal-weight average of three LightGBM regressors with different targets, for diversity:
+  - demand ÷ 7-day baseline, which is robust to level shifts
+  - raw MW
+  - demand minus the same hour last week, with Huber loss
+
+  Adding the third model improved both CV seasons (0.4087 → 0.4079 and 0.4637 → 0.4622). Varying the blend weight didn't help (0.5/0.5 was already best).
 * **A:** a LightGBM classifier **bagged over 3 seeds**.
 * **Optuna (TPE) hyperparameter search** (`scripts/tune_optuna.py`):
   - It runs only on **3 purged time folds from Mar 2025 – Mar 2026**.
@@ -48,7 +53,9 @@ Training history has observed weather, but test target days only have a forecast
   - the pick-up surge, exactly (k ≤ 3)
   - the 6 h/day and 2 h consecutive limits, as soft constraints with a penalty of 15
   - critical feeders as never shed
-  - two MW-slack overload layers: one at forecast × (1 + margin), penalised in proportion to the trip risk, and one at the point forecast, penalised by the whole station's loss
+  - two MW-slack overload layers: one at forecast × (1 + margin), penalised at 0.25 × station loss ÷ buffer size, and one at the point forecast, penalised by the whole station's loss
+
+  The buffer penalty of 0.25 was chosen on 3 independent sets of validation days. Both 0.1 and 0.5 were worse.
 
   An exact simulator of the 6 replay rules (`src/simulator.py`) scores every plan.
 
@@ -57,7 +64,7 @@ Training history has observed weather, but test target days only have a forecast
 
 | Metric (out-of-fold) | Before audit | **Now** |
 |---|---|---|
-| B RMSE, Jul–Oct, forecast weather | 0.421 | **0.409 MW** |
+| B RMSE, Jul–Oct, forecast weather | 0.421 | **0.409 MW** (3-model ensemble) |
 | B RMSE, Jul–Oct, perfect weather (old protocol) | 0.401 | 0.405 |
 | B R², Jul–Oct, forecast weather | — | 0.944 |
 | B RMSE, all folds, forecast weather | — | 0.392 (baselines: 7-day mean 0.756, last week 0.741) |
@@ -70,18 +77,28 @@ On the hard stress set (supply 58–95% of demand, a forecast that runs 2.5 °C 
 
 **Classification cut-off:** `trip_flag = trip_prob ≥ 0.1325`. It's the median of the plateau within 0.005 of the best out-of-fold F1, fixed before any test score. The base rate is 5.3%.
 
-**Shedding safety margin:** **0.08**. Plans for 36 Jul–Oct validation days were replayed against real demand, using realistic forecast-error OOF predictions. Validation supply was synthesised from the supply ÷ forecast ratio profiles seen in the test inputs.
+**Shedding safety margin:** **0.10**, with buffer penalty **0.25**. Plans were replayed against real demand on **3 independent sets of 36 Jul–Oct validation days**, using realistic forecast-error OOF predictions. Validation supply was synthesised from the supply ÷ forecast ratio profiles seen in the test inputs.
 
-| Margin | 0 | 0.04 | **0.08** | 0.12 | 0.20 |
-|---|---|---|---|---|---|
-| Cost | 58.3k | 35.5k | **30.7k** | 32.4k | 41.2k |
+| Margin / buffer penalty | Total cost over 3 day-sets |
+|---|---|
+| **0.10 / 0.25** | **101.8k** |
+| 0.10 / 0.50 | 103.5k |
+| 0.08 / 0.50 (previous) | 103.6k |
+| 0.12 / 0.25 | 103.6k |
+| 0.08 / 0.25 | 105.7k |
 
-The no-plan cost is 157.9k, so the plan cuts cost by **81%**. Forecast error used for the risk simulation: σ = 6.5% at station level and 10.8% at feeder level.
+The full table is in `reports/margin_selection.csv`. One day-set costs about 31k against about 159k with no plan, so the plan cuts cost by **about 80%**. On the stress set, shedding cost fell 61.1k → **57.3k**.
+
+**Tried and rejected** (not better on held-out days):
+- an adaptive per-station-day margin chosen by Monte-Carlo (cost 37.9k vs 33.6k fixed; the error simulation is too pessimistic)
+- blending a logistic regression into Task A (+0.0005 AUC, which is noise)
+- 2 stacked noise draws for B (mixed results across seasons)
+- feature interactions, a feeder-ID categorical, and temperature sensitivity Forecast error used for the risk simulation: σ = 6.5% at station level and 10.8% at feeder level.
 
 ## Size and run time
-* Models: **6.3 MB**.
+* Models: **9.3 MB**.
 * Full training with CV and margin tuning: about 11 min. Optuna search: about 22 min (one-off).
-* **Inference on all 15 test windows:** about 46 s with the 6 s solver (submission run), or about 25 s with the dashboard's 2 s solver.
+* **Inference on all 15 test windows:** about 50 s with the 6 s solver (submission run), or about 25 s with the dashboard's 2 s solver.
 
 ## Limitations
 - Forecast error is estimated indirectly, so its exact size is uncertain.
