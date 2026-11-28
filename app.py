@@ -151,7 +151,7 @@ card(m[2], "Trip alerts", int(TR["trip_flag"].sum()), f"of {len(TR):,} feeder-bl
 card(m[3], "Run time", f"{res.timings['total_s']:.0f} s", "all three tasks")
 st.write("")
 
-tab_plan, tab_scores, tab_dl = st.tabs(["Daily plan", "Model scores", "Downloads"])
+tab_plan, tab_all, tab_scores, tab_dl = st.tabs(["Daily plan", "All days", "Model scores", "Downloads"])
 
 # ------------------------------------------------------------------ daily plan
 with tab_plan:
@@ -212,6 +212,38 @@ with tab_plan:
                                    **{c: "{:.0%}" for c in tp.columns}}),
                  use_container_width=True, height=36 + 35 * len(tbl))
 
+# ------------------------------------------------------------------ all days
+with tab_all:
+    st.markdown("### Every day and station")
+    st.caption("One row per target day and grid station.")
+    shortfall = SH.assign(gap=(SH["forecast_mw"] - SH["available_mw"]).clip(lower=0)).groupby(
+        ["group", "grid_station"]).agg(peak=("forecast_mw", "max"), short_h=("gap", lambda g: int((g > 0).sum())),
+                                       short_max=("gap", "max"))
+    alerts = TR.groupby(["group", "grid_station"])["trip_flag"].sum().rename("alerts")
+    ov = CO.set_index(["group", "grid_station"]).join(shortfall).join(alerts).reset_index()
+    ov["Day"] = ov["group"].map(day_label)
+    ov = ov.rename(columns={"grid_station": "Station", "peak": "Peak MW", "short_h": "Hours short",
+                            "short_max": "Max shortfall MW", "shed_feeder_hours": "Feeder-hours off",
+                            "expected_cost": "Cost", "no_shed_expected": "Cost with no plan", "alerts": "Trip alerts"})
+    st.dataframe(ov[["Day", "Station", "Peak MW", "Hours short", "Max shortfall MW", "Feeder-hours off",
+                     "Cost", "Cost with no plan", "Trip alerts"]].style.format(
+        {"Peak MW": "{:.1f}", "Max shortfall MW": "{:.1f}", "Cost": "{:.0f}", "Cost with no plan": "{:.0f}"}),
+        use_container_width=True, hide_index=True, height=min(36 + 35 * len(ov), 560))
+
+    st.markdown("### Cost by day and station")
+    piv = ov.pivot(index="Day", columns="Station", values="Cost")
+    piv = piv.loc[[day_label[g] for g in days]]
+    piv["Total"] = piv.sum(axis=1)
+    st.dataframe(piv.style.format("{:.0f}"), use_container_width=True, height=min(36 + 35 * len(piv), 560))
+
+    st.markdown("### Highest trip risks")
+    top = TR.sort_values("trip_prob", ascending=False).head(15).copy()
+    top["Day"] = top["group"].map(day_label)
+    top["Block"] = top["block"].map(lambda b: BLOCKS[int(b)])
+    top = top.rename(columns={"feeder_id": "Feeder", "grid_station": "Station", "trip_prob": "Trip risk"})
+    st.dataframe(top[["Day", "Station", "Feeder", "Block", "Trip risk"]].style.format({"Trip risk": "{:.0%}"}),
+                 use_container_width=True, hide_index=True)
+
 # ------------------------------------------------------------------ model scores
 with tab_scores:
     st.markdown("### Validation scores")
@@ -232,6 +264,41 @@ with tab_scores:
     c1, c2 = st.columns(2)
     c1.metric("Model size", f"{META['model_size_mb']:.1f} MB")
     c2.metric("Run time on this folder", f"{res.timings['total_s']:.0f} s")
+
+    st.markdown("### Data cleaning (this folder)")
+    q = res.quality
+    clean_tbl = pd.DataFrame([
+        ["Duplicate meter rows removed", q.get("meter_duplicates_dropped", 0)],
+        ["kW readings converted to MW", q.get("meter_kw_readings_rescaled", 0)],
+        ["Missing meter hours (left empty)", q.get("meter_missing_hours", 0)],
+        ["Shedding entries past midnight fixed", q.get("shedding_midnight_wraps_fixed", 0)],
+        ["Shed hours excluded from demand", q.get("hours_shed", 0)],
+        ["Tripped hours excluded from demand", q.get("hours_tripped", 0)],
+        ["Pick-up hours excluded from demand", q.get("hours_pickup_excluded", 0)],
+        ["Trips with no cause", q.get("trips_missing_cause", 0)],
+        ["Clean demand hours", f"{q.get('hours_clean', 0):,} of {q.get('hours_total', 0):,}"],
+    ], columns=["Check", "Count"])
+    clean_tbl["Count"] = clean_tbl["Count"].astype(str)
+    st.dataframe(clean_tbl, use_container_width=True, hide_index=True)
+
+    st.markdown("### Most important inputs")
+    NAMES = {"prof_mean": "Same hour, 7-day average", "baseline": "7-day baseline level", "prof_max": "Same hour, 7-day max",
+             "prof_med": "Same hour, 7-day median", "dow": "Day of week", "lag7": "Same hour last week",
+             "lag1": "Same hour yesterday", "temp_delta_h": "Temperature vs last week", "hour": "Hour of day",
+             "is_holiday": "Public holiday", "category": "Feeder category", "trend_ratio": "Recent trend",
+             "feeder_trip_rate_blk": "Feeder's trip history (block)", "feeder_trip_rate": "Feeder's trip history",
+             "days_since_trip": "Days since last trip", "pred_blk_max_util": "Forecast peak / capacity",
+             "pred_blk_mean_util": "Forecast average / capacity", "tr1": "Trips yesterday", "tr3": "Trips last 3 days",
+             "tr7": "Trips last 7 days", "day_temp_c_max": "Day max temperature", "blk_temp_c_max": "Block max temperature",
+             "blk_wind_kmh_max": "Block max wind", "heat_stress": "Heat x loading", "weather_stress": "Wind x rain x age",
+             "complaints": "Complaints snapshot", "hist_shed_h": "Hours shed last week", "prev_dmax": "Yesterday's peak",
+             "prof_prev_h": "Previous hour, 7-day avg", "prof_next_h": "Next hour, 7-day avg", "priority_weight": "Priority weight"}
+    c1, c2 = st.columns(2)
+    for col, fname, title in [(c1, "demand_importance.csv", "Demand (B)"), (c2, "trip_importance.csv", "Trip risk (A)")]:
+        imp = pd.read_csv(C.REPORTS / fname, index_col=0).iloc[:, 0].head(8)
+        t = pd.DataFrame({"Input": [NAMES.get(i, i) for i in imp.index], "Share": imp.values})
+        col.markdown(f"**{title}**")
+        col.dataframe(t.style.format({"Share": "{:.0%}"}), use_container_width=True, hide_index=True)
 
     st.markdown("### How it works")
     st.markdown(
